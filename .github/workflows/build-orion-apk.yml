@@ -48,6 +48,20 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
+      - name: Patch unavailable llama.cpp ref
+        run: |
+          DEP_SCRIPT="$PROJECT_DIR/scripts/fetch_native_deps.sh"
+          if [ -f "$DEP_SCRIPT" ]; then
+            if grep -q 'b4750' "$DEP_SCRIPT"; then
+              sed -i 's/b4750/master/g' "$DEP_SCRIPT"
+              echo "Replaced unavailable llama.cpp ref b4750 with upstream master."
+            else
+              echo "No b4750 reference found in native dependency script."
+            fi
+          else
+            echo "Native dependency script not found; continuing."
+          fi
+
       - name: Fetch native dependencies if script exists
         run: |
           if [ -f "$PROJECT_DIR/scripts/fetch_native_deps.sh" ]; then
