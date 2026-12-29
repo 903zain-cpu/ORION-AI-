@@ -52,6 +52,32 @@ jobs:
           find app/src/main/cpp -maxdepth 5 -type f \( -name CMakeLists.txt -o -name llama.h -o -name ggml.h -o -name whisper.h \) -print | head -100
           echo "=== app CMake ==="
           sed -n '1,200p' app/src/main/cpp/CMakeLists.txt
+      - name: Apply Android native compatibility fixes
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path(os.environ["PROJECT_DIR"])
+          cmake = root / "app/src/main/cpp/CMakeLists.txt"
+          src = root / "app/src/main/cpp/llama_jni.cpp"
+          c = cmake.read_text()
+          marker = 'set(GGML_NATIVE OFF CACHE BOOL "" FORCE)'
+          if marker not in c:
+              raise SystemExit("Expected GGML_NATIVE CMake setting was not found")
+          if 'set(GGML_VULKAN OFF CACHE BOOL "" FORCE)' not in c:
+              c = c.replace(marker, marker + '\nset(GGML_VULKAN OFF CACHE BOOL "" FORCE)')
+          cmake.write_text(c)
+          s = src.read_text()
+          s = s.replace('    mparams.use_mmap = true;\n', '')
+          s = s.replace('    mparams.use_mlock = false;\n', '')
+          old_clear = 'llama_kv_cache_clear(g_state.ctx);'
+          new_clear = 'llama_memory_clear(llama_get_memory(g_state.ctx), true);'
+          if old_clear not in s:
+              raise SystemExit("Expected legacy llama KV-cache clear calls were not found")
+          s = s.replace(old_clear, new_clear)
+          src.write_text(s)
+          print("Applied GGML Vulkan disable and llama.cpp JNI API updates")
+          PY
       - name: Inspect Kotlin source files
         run: |
           python3 - <<'PY'
