@@ -86,7 +86,9 @@ jobs:
           if "GGML_KQ_MASK_PAD" not in w:
               raise SystemExit("Expected whisper attention padding constant was not found")
           if "#define GGML_KQ_MASK_PAD" not in w:
-              w = w.replace('#include "whisper.h"', '#include "whisper.h"\\n#ifndef GGML_KQ_MASK_PAD\\n#define GGML_KQ_MASK_PAD 32\\n#endif', 1)
+              w = w.replace('#include "whisper.h"', '#include "whisper.h"\n#ifndef GGML_KQ_MASK_PAD\n#define GGML_KQ_MASK_PAD 32\n#endif', 1)
+          if '#define GGML_KQ_MASK_PAD 32' not in w:
+              raise SystemExit('Failed to insert GGML_KQ_MASK_PAD definition')
           whisper.write_text(w)
           print("Applied GGML Vulkan disable and llama.cpp/whisper.cpp API compatibility updates")
           PY
