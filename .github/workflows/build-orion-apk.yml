@@ -29,8 +29,6 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
       - name: Extract Android Studio project
         run: |
           ZIP_FILE="$(find . -maxdepth 2 -type f -name '*.zip' | head -n 1)"
@@ -41,6 +39,7 @@ jobs:
           test -n "$SETTINGS_FILE" || { echo "Gradle settings file not found in ZIP"; exit 1; }
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project root: $PROJECT_DIR"
       - name: Patch unavailable llama.cpp ref
         run: |
           DEP_SCRIPT="$PROJECT_DIR/scripts/fetch_native_deps.sh"
@@ -49,33 +48,39 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
           bash scripts/fetch_native_deps.sh
-          test -f app/src/main/cpp/third_party/llama.cpp/CMakeLists.txt
-          test -f app/src/main/cpp/third_party/whisper.cpp/CMakeLists.txt
-      - name: Patch Kotlin compile issues
+          echo "=== third_party tree ==="
+          find app/src/main/cpp -maxdepth 5 -type f \( -name CMakeLists.txt -o -name llama.h -o -name ggml.h -o -name whisper.h \) -print | head -100
+          echo "=== app CMake ==="
+          sed -n '1,200p' app/src/main/cpp/CMakeLists.txt
+      - name: Inspect Kotlin source files
         run: |
           python3 - <<'PY'
           import os
           from pathlib import Path
           root = Path(os.environ["PROJECT_DIR"])
-          companion = root / "app/src/main/java/com/orion/ai/companion/OrionCompanion3DView.kt"
-          s = companion.read_text()
-          s = s.replace("private val assetLoader = WebViewAssetLoader.Builder()", "private val assetLoader: WebViewAssetLoader = WebViewAssetLoader.Builder()")
-          companion.write_text(s)
-          screens = root / "app/src/main/java/com/orion/ai/ui/ScreensCore.kt"
-          s = screens.read_text()
-          s = s.replace("AndroidView(Modifier.fillMaxWidth().height(280.dp).padding(vertical = 10.dp), factory = { c ->", "AndroidView(modifier = Modifier.fillMaxWidth().height(280.dp).padding(vertical = 10.dp), factory = { c ->")
-          screens.write_text(s)
+          for name in ["OrionCompanion3DView.kt", "ScreensCore.kt"]:
+              matches = list(root.rglob(name))
+              print(f"=== {name}: {matches} ===")
+              for p in matches:
+                  lines = p.read_text(errors="replace").splitlines()
+                  ranges = [(1, min(100, len(lines)))] if name == "OrionCompanion3DView.kt" else [(185, min(240, len(lines)))]
+                  for a,b in ranges:
+                      print(f"--- {p}:{a}-{b} ---")
+                      for n in range(a, b+1):
+                          print(f"{n}: {lines[n-1]}")
           PY
       - name: Build debug APK
         run: |
           cd "$PROJECT_DIR"
           gradle --no-daemon --stacktrace assembleDebug
       - name: Collect APK
+        if: success()
         run: |
           APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
           test -n "$APK" || { echo "Debug APK was not produced"; exit 1; }
           cp "$APK" "$GITHUB_WORKSPACE/ORION-AI-debug.apk"
       - name: Upload APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: ORION-AI-debug-APK
