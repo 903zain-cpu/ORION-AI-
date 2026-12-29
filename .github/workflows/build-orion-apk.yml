@@ -76,7 +76,19 @@ jobs:
               raise SystemExit("Expected legacy llama KV-cache clear calls were not found")
           s = s.replace(old_clear, new_clear)
           src.write_text(s)
-          print("Applied GGML Vulkan disable and llama.cpp JNI API updates")
+          whisper = root / "app/src/main/cpp/third_party/whisper.cpp/src/whisper.cpp"
+          w = whisper.read_text()
+          old_sched = "ggml_backend_sched_new(backends.data(), nullptr, backends.size(), WHISPER_MAX_NODES, false)"
+          new_sched = "ggml_backend_sched_new(backends.data(), nullptr, backends.size(), WHISPER_MAX_NODES, false, false)"
+          if old_sched not in w:
+              raise SystemExit("Expected whisper scheduler call was not found")
+          w = w.replace(old_sched, new_sched)
+          if "GGML_KQ_MASK_PAD" not in w:
+              raise SystemExit("Expected whisper attention padding constant was not found")
+          if "#define GGML_KQ_MASK_PAD" not in w:
+              w = w.replace('#include "whisper.h"', '#include "whisper.h"\\n#ifndef GGML_KQ_MASK_PAD\\n#define GGML_KQ_MASK_PAD 32\\n#endif', 1)
+          whisper.write_text(w)
+          print("Applied GGML Vulkan disable and llama.cpp/whisper.cpp API compatibility updates")
           PY
       - name: Inspect Kotlin source files
         run: |
