@@ -70,6 +70,19 @@ jobs:
             echo "No native dependency fetch script found; continuing."
           fi
 
+      - name: Diagnose native and Kotlin sources
+        run: |
+          echo "=== Native dependency layout ==="
+          find "$PROJECT_DIR/app/src/main/cpp/third_party" -maxdepth 3 -type f -name CMakeLists.txt -o -name ggml.h -o -name llama.h | head -80 || true
+          echo "=== App CMakeLists ==="
+          sed -n '1,100p' "$PROJECT_DIR/app/src/main/cpp/CMakeLists.txt"
+          echo "=== Native fetch script ==="
+          sed -n '1,180p' "$PROJECT_DIR/scripts/fetch_native_deps.sh"
+          echo "=== Companion Kotlin lines 1-80 ==="
+          sed -n '1,80p' "$PROJECT_DIR/app/src/main/java/com/orion/ai/companion/OrionCompanion3DView.kt"
+          echo "=== ScreensCore Kotlin lines 185-230 ==="
+          sed -n '185,230p' "$PROJECT_DIR/app/src/main/java/com/orion/ai/ui/ScreensCore.kt"
+
       - name: Build debug APK
         run: |
           cd "$PROJECT_DIR"
