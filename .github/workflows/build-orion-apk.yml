@@ -90,7 +90,28 @@ jobs:
           if '#define GGML_KQ_MASK_PAD 32' not in w:
               raise SystemExit('Failed to insert GGML_KQ_MASK_PAD definition')
           whisper.write_text(w)
-          print("Applied GGML Vulkan disable and llama.cpp/whisper.cpp API compatibility updates")
+          companion = root / "app/src/main/java/com/orion/ai/companion/OrionCompanion3DView.kt"
+          k = companion.read_text()
+          old_bridge = "    private val onModelLoaded: (String) -> Unit"
+          if old_bridge not in k:
+              raise SystemExit("Expected companion callback declaration was not found")
+          k = k.replace(old_bridge, "    private val onModelLoadedCallback: (String) -> Unit", 1)
+          old_callback = '@JavascriptInterface fun onModelLoaded(metaJson: String) = onModelLoaded(metaJson)'
+          if old_callback not in k:
+              raise SystemExit("Expected companion callback invocation was not found")
+          k = k.replace(old_callback, '@JavascriptInterface fun onModelLoaded(metaJson: String) = onModelLoadedCallback(metaJson)', 1)
+          companion.write_text(k)
+          screens = root / "app/src/main/java/com/orion/ai/ui/ScreensCore.kt"
+          k = screens.read_text()
+          old_view = "AndroidView(Modifier.fillMaxWidth().height(280.dp).padding(vertical = 10.dp), factory = { c ->"
+          new_view = "AndroidView(factory = { c ->"
+          if old_view not in k:
+              raise SystemExit("Expected CameraX AndroidView call was not found")
+          k = k.replace(old_view, new_view, 1)
+          k = k.replace("            })\n            Button(onClick = {", "            }, modifier = Modifier.fillMaxWidth().height(280.dp).padding(vertical = 10.dp))\n            Button(onClick = {", 1)
+          screens.write_text(k)
+          print("Applied native, Whisper, companion callback, and CameraX AndroidView compatibility fixes")
+
           PY
       - name: Inspect Kotlin source files
         run: |
