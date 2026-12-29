@@ -23,6 +23,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install Android build components
         run: |
@@ -40,8 +42,9 @@ jobs:
           test -n "$ZIP_FILE" || { echo "Project ZIP not found"; exit 1; }
           mkdir extracted
           unzip -q "$ZIP_FILE" -d extracted
-          PROJECT_DIR="$(dirname "$(find extracted -type f -name 'settings.gradle.kts' -o -name 'settings.gradle' | head -n 1)")"
-          test -n "$PROJECT_DIR" && test -f "$PROJECT_DIR/settings.gradle.kts" -o -f "$PROJECT_DIR/settings.gradle" || { echo "Gradle settings file not found in ZIP"; exit 1; }
+          SETTINGS_FILE="$(find extracted -type f \( -name 'settings.gradle.kts' -o -name 'settings.gradle' \) -print -quit)"
+          test -n "$SETTINGS_FILE" || { echo "Gradle settings file not found in ZIP"; exit 1; }
+          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
@@ -60,7 +63,7 @@ jobs:
 
       - name: Collect APK
         run: |
-          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' | head -n 1)"
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
           test -n "$APK" || { echo "Debug APK was not produced"; exit 1; }
           cp "$APK" "$GITHUB_WORKSPACE/ORION-AI-debug.apk"
 
